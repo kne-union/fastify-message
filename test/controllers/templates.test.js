@@ -352,6 +352,31 @@ describe('@kne/fastify-message 模板接口与权限', function () {
       expect(forbidden.statusCode).to.equal(403);
     });
 
+    it('should filter list by tenantOpen within whitelist', async () => {
+      await fastify.close();
+      fastify = await createFastify({ mailSettingTemplateCodes: ['invite', 'remind', 'sms_code'] });
+      await fastify.message.models.template.bulkCreate([
+        { code: 'invite', type: 0, level: 0, name: '邀请', subject: 's', content: 'c' },
+        { code: 'remind', type: 0, level: 0, name: '提醒', subject: 's', content: 'c', tenantOpen: false },
+        { code: 'sms_code', type: 1, level: 0, name: '短信', content: 'c' },
+        { code: 'verify', type: 0, level: 0, name: '验证码', subject: 's', content: 'c' },
+        { code: 'invite', type: 0, level: 1, name: '邀请业务版', subject: 's', content: 'c' }
+      ]);
+      const codes = async query => {
+        const response = await fastify.inject({ method: 'GET', url: `/api/message/templates?${query}` });
+        expect(response.statusCode).to.equal(200);
+        return JSON.parse(response.body)
+          .pageData.map(item => item.code)
+          .sort();
+      };
+
+      expect(await codes('filter[tenantOpen]=true')).to.deep.equal(['invite', 'sms_code']);
+      expect(await codes('filter[tenantOpen]=false')).to.deep.equal(['remind']);
+      expect(await codes('filter[tenantOpen]=true&filter[type]=0')).to.deep.equal(['invite']);
+      expect(await codes('filter[tenantOpen]=true&filter[keyword]=短')).to.deep.equal(['sms_code']);
+      expect(await codes('filter[tenantOpen]=true&filter[level]=1')).to.deep.equal([]);
+    });
+
     it('should return 400 for invalid syntax, 409 for duplicated code and 403 for system template', async () => {
       const invalid = await fastify.inject({
         method: 'POST',

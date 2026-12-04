@@ -1,6 +1,6 @@
 {
   "name": "@kne/fastify-message",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "管理消息发送，支持邮件、短信等消息，模板基于 Liquid（@kne/message-template）",
   "main": "index.js",
   "scripts": {
@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "@kne/fastify-statistics": "^0.1.0",
-    "@kne/message-template": "^0.1.2",
+    "@kne/message-template": "^0.1.3",
     "dayjs": "^1.11.20",
     "fs-extra": "^11.3.0",
     "lodash": "^4.17.21",

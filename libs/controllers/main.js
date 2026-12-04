@@ -268,6 +268,7 @@ module.exports = fp(async (fastify, options) => {
                 level: { type: 'integer', description: '模版级别: 0=系统, 1=业务' },
                 status: { type: 'integer', description: '状态: 0=启用, 1=禁用' },
                 tenantId: { type: 'string', description: '所属租户，不传时只查全局模版' },
+                tenantOpen: { type: 'boolean', description: '开放租户：true 只看白名单内已开放给租户的系统模版，false 只看白名单内未开放的' },
                 keyword: { type: 'string', description: '按模版名称、编码模糊搜索' }
               }
             }
@@ -299,13 +300,14 @@ module.exports = fp(async (fastify, options) => {
     },
     async request => {
       const { currentPage = 1, perPage = 20, filter = {} } = request.query;
-      const { type, code, level, status, tenantId, keyword } = filter;
+      const { type, code, level, status, tenantId, tenantOpen, keyword } = filter;
 
       const where = { tenantId: tenantId || '' };
       if (type !== undefined) where.type = type;
       if (code) where.code = code;
       if (level !== undefined) where.level = level;
       if (status !== undefined) where.status = status;
+      if (tenantOpen !== undefined) where[Op.and] = [await services.tenantTemplate.openFilterWhere({ type, tenantOpen })];
 
       const result = await services.template.list({ filter: where, keyword, perPage: Math.min(perPage, 100), currentPage });
       return Object.assign({}, result, { pageData: await services.tenantTemplate.withTenantCustomizable(result.pageData) });

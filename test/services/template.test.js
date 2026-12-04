@@ -642,7 +642,8 @@ describe('@kne/fastify-message 模板与消息服务', function () {
       }
 
       try {
-        await services.template.create({ name: '错误', code: 'bad', type: 0, content: '<p>{% for a in b %}{% endfor %}</p>' });
+        // message-template@0.1.3+ 已支持 for；用不完整 if 触发语法校验失败
+        await services.template.create({ name: '错误', code: 'bad', type: 0, content: '<p>{% if %}</p>' });
         throw new Error('Should have thrown');
       } catch (error) {
         expect(error.statusCode).to.equal(400);
