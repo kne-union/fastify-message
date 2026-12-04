@@ -26,8 +26,7 @@ module.exports = fp(async (fastify, options) => {
   };
 
   // includeTenantClosed 供平台代租户管理时使用，不受 tenantOpen 限制
-  const systemTemplateWhere = ({ type, includeTenantClosed }) =>
-    Object.assign({ type, level: 0, status: 0, tenantId: '' }, includeTenantClosed ? {} : { tenantOpen: { [Op.ne]: false } });
+  const systemTemplateWhere = ({ type, includeTenantClosed }) => Object.assign({ type, level: 0, status: 0, tenantId: '' }, includeTenantClosed ? {} : { tenantOpen: { [Op.ne]: false } });
 
   const isTemplateCustomizable = async tpl => {
     if (Number(tpl.level) !== 0 || tpl.tenantId || !TEMPLATE_TYPES.includes(Number(tpl.type))) {
@@ -64,6 +63,22 @@ module.exports = fp(async (fastify, options) => {
       },
 
       isCustomizable: isTemplateCustomizable,
+
+      // 平台端模版列表按「开放租户」筛选的条件：白名单内的全局系统模版中已开放（true）/ 未开放（false）的
+      openFilterWhere: async ({ type, tenantOpen }) => {
+        const types = type === undefined ? TEMPLATE_TYPES : TEMPLATE_TYPES.filter(item => item === Number(type));
+        const byType = [];
+        for (const item of types) {
+          const codes = await getTemplateCodes({ type: item });
+          byType.push(Object.assign({ type: item }, codes ? { code: { [Op.in]: codes } } : {}));
+        }
+        return {
+          level: 0,
+          tenantId: '',
+          tenantOpen: tenantOpen ? { [Op.ne]: false } : false,
+          [Op.or]: byType.length ? byType : [{ type: { [Op.in]: [] } }]
+        };
+      },
 
       // 平台端模版列表标注 tenantCustomizable：白名单内的全局系统模版才可设置是否开放给租户
       withTenantCustomizable: async list => {

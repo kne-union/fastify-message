@@ -271,6 +271,7 @@ eventSource.addEventListener('error', (event) => {
 | filter[level]   | Number | 否  | -   | 模版级别：0=系统，1=业务  |
 | filter[status]  | Number | 否  | -   | 状态：0=启用，1=禁用    |
 | filter[tenantId] | String | 否 | -   | 所属租户，不传时只返回全局模版 |
+| filter[tenantOpen] | Boolean | 否 | - | 开放租户：`true` 只返回白名单内已开放给租户的全局系统模版，`false` 只返回白名单内未开放的 |
 | filter[keyword] | String | 否  | -   | 按模版名称、编码模糊搜索（不区分大小写，`%`、`_` 按字面匹配） |
 
 每条模版额外返回 `tenantCustomizable`：是否为 `mailSettingTemplateCodes` 白名单内的全局系统模版，为 `true` 时可通过 `POST /templates/:id/tenant-open` 设置是否开放给租户。
@@ -653,6 +654,7 @@ await fastify.message.services.sendMessage({
 | isCustomizable | `template` | 是否为白名单内的全局系统模板 |
 | setTenantOpen | `{ id, tenantOpen }` | 设置系统模板是否开放给租户，同 `POST /templates/:id/tenant-open` |
 | withTenantCustomizable | `list` | 给模板列表逐条加上 `tenantCustomizable`，`GET /templates` 使用 |
+| openFilterWhere | `{ type, tenantOpen }` | 返回 Sequelize where 条件：白名单内的全局系统模板中已开放（`tenantOpen: true`）或未开放（`false`）的，`GET /templates` 的 `filter[tenantOpen]` 使用 |
 
 可定制的模板为全局、启用、`level = 0` 的邮件和短信模板；除 `templateList` 外，`type` 缺省为 0（邮件），其它值返回 400。配置了插件参数 `mailSettingTemplateCodes`（数组或 `({ tenantId, type }) => codes`，平台端判断 `tenantCustomizable` 时不传 `tenantId`）时只允许白名单内的编码，其它编码返回 403。
 
