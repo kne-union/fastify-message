@@ -1,5 +1,4 @@
 const fp = require('fastify-plugin');
-const { withMcpDeny } = require('../utils/mcp-deny');
 const { success, statistics } = require('../schema/response');
 
 const TAG = '消息-统计';
@@ -11,7 +10,8 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/statistics`,
     {
       onRequest: options.getAuthenticate('statistics'),
-      schema: withMcpDeny({
+      schema: {
+        'x-mcp-deny': true,
         tags: [TAG],
         summary: '获取消息统计概览',
         description: '按时间范围汇总消息发送数量、类型/模板分布、每日与按小时趋势，以及模板数量统计；不支持的 range 报错，其他查询异常时返回空统计',
@@ -25,7 +25,7 @@ module.exports = fp(async (fastify, options) => {
           }
         },
         response: success('消息统计数据', statistics)
-      })
+      }
     },
     async request => {
       const { range = '7d', timezone, type, code } = request.query;
@@ -38,7 +38,8 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/statistics/sse`,
     {
       onRequest: options.getAuthenticate('statistics'),
-      schema: withMcpDeny({
+      schema: {
+        'x-mcp-deny': true,
         tags: [TAG],
         summary: 'SSE实时推送消息统计数据',
         description: '以 text/event-stream 长连接按 interval 推送当天的实时统计（发送总数、类型/模板分布、按小时趋势等），客户端断开后停止；range 参数当前未使用',
@@ -53,7 +54,7 @@ module.exports = fp(async (fastify, options) => {
           }
         },
         response: { 200: { description: 'text/event-stream 事件流，每条 data 为当天实时统计 JSON' } }
-      })
+      }
     },
     async (request, reply) => {
       const { range = '7d', timezone, type, code, interval } = request.query;
