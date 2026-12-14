@@ -1,4 +1,5 @@
 const fp = require('fastify-plugin');
+const { withMcpDeny } = require('../utils/mcp-deny');
 
 const RECORD_TAG = '消息-发送记录';
 const TEMPLATE_TAG = '消息-消息模版';
@@ -193,7 +194,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/records/:id`,
     {
       onRequest: options.getAuthenticate('record'),
-      schema: {
+      schema: withMcpDeny({
         tags: [RECORD_TAG],
         description: '获取单条消息发送记录详情，记录不存在返回 404',
         summary: '查看发送记录详情',
@@ -211,7 +212,7 @@ module.exports = fp(async (fastify, options) => {
             properties: recordProperties
           }
         }
-      }
+      })
     },
     async request => await services.record.detail({ id: request.params.id })
   );
@@ -221,7 +222,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/records/:id/retry`,
     {
       onRequest: options.getAuthenticate('record:retry'),
-      schema: {
+      schema: withMcpDeny({
         tags: [RECORD_TAG],
         summary: '重发消息',
         description: '按模版当前内容和记录中的变量重新发送失败或待发送的记录；成功记录返回 400，记录或模版不存在返回 404，模版已禁用返回 400',
@@ -239,7 +240,7 @@ module.exports = fp(async (fastify, options) => {
             properties: recordProperties
           }
         }
-      }
+      })
     },
     async request => await services.record.retry({ id: request.params.id })
   );
@@ -249,7 +250,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates`,
     {
       onRequest: options.getAuthenticate('template'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         description: '分页获取消息模版列表，按创建时间倒序；perPage 最大 100',
         summary: '查看消息模版',
@@ -296,7 +297,7 @@ module.exports = fp(async (fastify, options) => {
             }
           }
         }
-      }
+      })
     },
     async request => {
       const { currentPage = 1, perPage = 20, filter = {} } = request.query;
@@ -319,7 +320,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id`,
     {
       onRequest: options.getAuthenticate('template'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         description: '获取单个消息模版详情，模版不存在返回 404',
         summary: '查看消息模版详情',
@@ -337,7 +338,7 @@ module.exports = fp(async (fastify, options) => {
             properties: templateProperties
           }
         }
-      }
+      })
     },
     async request => await services.template.detail({ id: request.params.id })
   );
@@ -347,7 +348,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/render`,
     {
       onRequest: options.getAuthenticate('template'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '渲染消息模版',
         description: '用变量渲染模版，邮件返回 { subject, html, text }，短信返回 { text }，并带上 extra 各分段；传 template 时渲染未保存的内容（预览），props 与 variables[].example 合并（props 优先）；语法错误返回 400',
@@ -383,7 +384,7 @@ module.exports = fp(async (fastify, options) => {
             }
           }
         }
-      }
+      })
     },
     async request => await services.template.render(request.body)
   );
@@ -393,7 +394,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '新建消息模版',
         description: '新建业务模版（level=1），保存前校验 Liquid 语法；编码在同类型业务模版内重复返回 409，语法错误返回 400',
@@ -405,7 +406,7 @@ module.exports = fp(async (fastify, options) => {
           })
         },
         response: templateResponse('新建的消息模版')
-      }
+      })
     },
     async request => await services.template.create(Object.assign({}, request.body, { userId: request.userInfo?.id }))
   );
@@ -415,14 +416,14 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '修改消息模版',
         description: '修改业务模版，类型不可修改；系统模版不可修改（403），可复制后修改副本；语法错误返回 400，编码重复返回 409',
         params: idParams,
         body: { type: 'object', properties: templateBodyProperties },
         response: templateResponse('修改后的消息模版')
-      }
+      })
     },
     async request => await services.template.save(Object.assign({}, request.body, { id: request.params.id }))
   );
@@ -432,7 +433,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id/status`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '启用/禁用消息模版',
         description: '禁用后无法通过接口发送消息',
@@ -443,7 +444,7 @@ module.exports = fp(async (fastify, options) => {
           properties: { status: { type: 'integer', enum: [0, 1], description: '状态: 0=启用, 1=禁用' } }
         },
         response: templateResponse('修改状态后的消息模版')
-      }
+      })
     },
     async request => await services.template.setStatus({ id: request.params.id, status: request.body.status })
   );
@@ -453,7 +454,7 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id/tenant-open`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '设置模版是否开放给租户',
         description: '只能设置 mailSettingTemplateCodes 白名单内的全局系统模版（否则 403）；关闭后租户端不可见、不可定制，平台代租户管理不受影响',
@@ -464,7 +465,7 @@ module.exports = fp(async (fastify, options) => {
           properties: { tenantOpen: { type: 'boolean', description: '是否开放给租户' } }
         },
         response: templateResponse('修改后的消息模版')
-      }
+      })
     },
     async request => await services.tenantTemplate.setTenantOpen({ id: request.params.id, tenantOpen: request.body.tenantOpen })
   );
@@ -474,13 +475,13 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id/copy`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '复制消息模版',
         description: '复制为禁用状态的业务模版副本，与已有业务模版编码冲突时追加 _copy 后缀',
         params: idParams,
         response: templateResponse('复制出的消息模版')
-      }
+      })
     },
     async request => await services.template.copy({ id: request.params.id, userId: request.userInfo?.id })
   );
@@ -490,13 +491,13 @@ module.exports = fp(async (fastify, options) => {
     `${options.prefix}/templates/:id`,
     {
       onRequest: options.getAuthenticate('template:manage'),
-      schema: {
+      schema: withMcpDeny({
         tags: [TEMPLATE_TAG],
         summary: '删除消息模版',
         description: '删除业务模版，系统模版不可删除（403）；删除后可重建同编码模版',
         params: idParams,
         response: { 200: { description: '删除成功', type: 'object', properties: {} } }
-      }
+      })
     },
     async request => await services.template.remove({ id: request.params.id })
   );
