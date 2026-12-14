@@ -245,12 +245,12 @@ module.exports = fp(async (fastify, options) => {
     async request => await services.record.retry({ id: request.params.id })
   );
 
-  // 查看消息模版列表
+  // 查看消息模版列表（MCP 需可查，否则无法选模版发消息）
   fastify.get(
     `${options.prefix}/templates`,
     {
       onRequest: options.getAuthenticate('template'),
-      schema: withMcpDeny({
+      schema: {
         tags: [TEMPLATE_TAG],
         description: '分页获取消息模版列表，按创建时间倒序；perPage 最大 100',
         summary: '查看消息模版',
@@ -297,7 +297,7 @@ module.exports = fp(async (fastify, options) => {
             }
           }
         }
-      })
+      }
     },
     async request => {
       const { currentPage = 1, perPage = 20, filter = {} } = request.query;
