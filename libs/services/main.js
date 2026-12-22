@@ -309,25 +309,36 @@ module.exports = fp(async (fastify, options) => {
       };
 
       if (!isTest) {
-        if (!tenantEmailConfig && typeof currentSender === 'function') {
-          await currentSender(mailOptions);
-        } else {
-          const transporter = getTransporter(merge({}, toTransportConfig(mailConfig), client));
-          await transporter.sendMail(mailOptions);
+        try {
+          if (!tenantEmailConfig && typeof currentSender === 'function') {
+            await currentSender(mailOptions);
+          } else {
+            const transporter = getTransporter(merge({}, toTransportConfig(mailConfig), client));
+            await transporter.sendMail(mailOptions);
+          }
+        } catch (error) {
+          error.sendOptions = mailOptions;
+          throw error;
         }
       }
       return mailOptions;
     }
     if (typeof currentSender === 'function') {
+      const sendOptions = { content, props, level, options: targetOptions };
       if (!isTest) {
-        return await currentSender({ code, templateId, content, props, name, type, level, options: targetOptions });
+        try {
+          return await currentSender({ code, templateId, content, props, name, type, level, options: targetOptions });
+        } catch (error) {
+          error.sendOptions = sendOptions;
+          throw error;
+        }
       }
-      return { content, props, level, options: targetOptions };
+      return sendOptions;
     }
     throw new Error(`未配置类型 ${type} 的消息发送器`);
   };
 
-  // 按 options.retry 重试，返回发送结果；失败时 error.retryCount 为已重试次数
+  // 按 options.retry 重试，返回发送结果；失败时 error.retryCount 为已重试次数，error.sendOptions 为本次发送内容（如有）
   const deliverWithRetry = async payload => {
     let retryCount = 0;
     while (true) {
@@ -364,7 +375,12 @@ module.exports = fp(async (fastify, options) => {
       return record;
     } catch (error) {
       fastify.log.error(`消息发送失败(record ${record.id}, ${code}:${type}): ${error.message}`);
-      await record.update({ status: RECORD_STATUS.failed, error: error.message, retryCount: record.retryCount + (error.retryCount || 0) });
+      await record.update(
+        Object.assign(
+          { status: RECORD_STATUS.failed, error: error.message, retryCount: record.retryCount + (error.retryCount || 0) },
+          error.sendOptions ? { content: stripAttachments(error.sendOptions) } : {}
+        )
+      );
       await collectMessageStatistics({ code, type, failed: 1 });
       return record;
     }

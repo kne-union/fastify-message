@@ -151,6 +151,8 @@ describe('@kne/fastify-message 2.0 发送与管理增强', function () {
         expect(result.error).to.equal('smtp down');
         const failed = await models.record.findOne({ where: { code: 'resend' } });
         expect(failed.status).to.equal(1);
+        expect(failed.content.subject).to.equal('Hi Tom');
+        expect(failed.content.to).to.equal('a@b.com');
 
         const tpl = await models.template.findOne({ where: { code: 'resend' } });
         const sendResponse = await fastify.inject({ method: 'POST', url: '/api/message/templates/send', payload: { templateId: tpl.id, name: 'a@b.com', props: { name: 'Tom' } } });
@@ -168,6 +170,27 @@ describe('@kne/fastify-message 2.0 发送与管理增强', function () {
         expect(again.statusCode).to.equal(400);
         const missing = await fastify.inject({ method: 'POST', url: '/api/message/records/999999/retry' });
         expect(missing.statusCode).to.equal(404);
+      } finally {
+        await fastify.close();
+      }
+    });
+
+    it('短信发送失败时记录中保存渲染后的发送内容', async () => {
+      const fastify = await createFastify({
+        isTest: false,
+        senders: {
+          1: async () => {
+            throw new Error('sms down');
+          }
+        }
+      });
+      try {
+        const { models, services } = fastify.message;
+        await models.template.create({ code: 'sms_fail', type: 1, level: 0, content: '码 {{ code }}' });
+        const record = await services.sendMessage({ code: 'sms_fail', type: 1, name: '138', props: { code: '42' } });
+        expect(record.status).to.equal(1);
+        expect(record.error).to.equal('sms down');
+        expect(record.content.content.text).to.equal('码 42');
       } finally {
         await fastify.close();
       }
